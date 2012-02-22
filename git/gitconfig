@@ -2,10 +2,15 @@
 	diff = auto
 	status = auto
 	branch = origin
+
 [user]
 	name = Aymeric Beaumet
 	email = 569243+aymericbeaumet@users.noreply.github.com
+
+[github]
+	user = abeaumet
+
 [alias]
-        ci = commit
-        co = checkout
+	ci = commit
+	co = checkout
         st = status
