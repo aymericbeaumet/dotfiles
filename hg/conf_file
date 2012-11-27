@@ -1,13 +1,13 @@
 [ui]
-  username = Aymeric Beaumet <569243+aymericbeaumet@users.noreply.github.com>
-  editor = vim
+username = Aymeric Beaumet <569243+aymericbeaumet@users.noreply.github.com>
+editor = vim
 
 [alias]
-  ; fast access
-  br = branch
-  ci = commit
-  df = diff
-  pl = pull
-  ps = push
-  rv = revert
-  st = status
+; fast access
+br = branch
+ci = commit
+df = diff
+pl = pull
+ps = push
+rv = revert
+st = status
