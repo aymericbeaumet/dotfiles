@@ -3,3 +3,6 @@ source $(brew --prefix nvm)/nvm.sh
 
 # Load RVM
 [[ -s "$HOME/.rvm/scripts/rvm" ]] && source "$HOME/.rvm/scripts/rvm"
+
+# Load Travis
+[ -f ~/.travis/travis.sh ] && source ~/.travis/travis.sh
