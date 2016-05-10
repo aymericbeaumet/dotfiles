@@ -1,1 +1,2 @@
-source "$(brew --prefix)/etc/profile.d/z.sh"
+# Author: Aymeric Beaumet <569243+aymericbeaumet@users.noreply.github.com>
+# Github: @aymericbeaumet/dotfiles
