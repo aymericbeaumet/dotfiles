@@ -225,3 +225,10 @@ source "$HOME/.secrets/.zshrc"
 if command -v tmux &> /dev/null && [ -z "$TMUX" ]; then
   tmux attach -t default || tmux new -s default
 fi
+
+# tabtab source for serverless package
+# uninstall by removing these lines or running `tabtab uninstall serverless`
+[[ -f ~/Workspace/***REMOVED***/unity/node_modules/tabtab/.completions/serverless.zsh ]] && . ~/Workspace/***REMOVED***/unity/node_modules/tabtab/.completions/serverless.zsh
+# tabtab source for sls package
+# uninstall by removing these lines or running `tabtab uninstall sls`
+[[ -f ~/Workspace/***REMOVED***/unity/node_modules/tabtab/.completions/sls.zsh ]] && . ~/Workspace/***REMOVED***/unity/node_modules/tabtab/.completions/sls.zsh
