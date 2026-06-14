@@ -1,2 +1,2 @@
-@~/.dotfiles/.agents/RTK.md
-@~/.dotfiles/.agents/PLATFORM.md
+@./RTK.md
+@./PLATFORM.md
