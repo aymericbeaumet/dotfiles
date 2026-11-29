@@ -22,18 +22,19 @@ brew 'netbirdio/tap/netbird'   # NetBird VPN daemon/CLI (required by netbird-ui)
 brew 'nowplaying-cli'
 brew 'ollama'                  # Local model daemon, managed by Homebrew services
 brew 'xcodegen'                # Generate Xcode projects from YAML specifications
-cask 'antigravity-cli'         # Antigravity agent CLI; macOS-only, so not mise
 cask 'ngrok'                   # ngrok tunnels CLI (Homebrew ships it as a cask)
 
 # macOS GUI applications
 cask 'aerial'                  # Hobbiton video wallpaper and screen saver
 cask 'alacritty'
 cask 'aws-vpn-client'
+cask 'beeper'
 cask 'chatgpt'                 # ChatGPT desktop app
 cask 'claude'
 cask 'cursor'
 cask 'daisydisk'
 cask 'db-browser-for-sqlite'
+cask 'discord'
 cask 'element'
 cask 'figma'
 cask 'firefox'

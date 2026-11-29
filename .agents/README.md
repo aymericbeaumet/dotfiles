@@ -1,6 +1,6 @@
 # Shared agent configuration
 
-This directory is the portable global source of truth for Claude Code and Codex.
+This directory is the portable global source of truth for Claude Code, Codex, and Antigravity CLI.
 Repository-specific guidance belongs in each repository's root `AGENTS.md`; dotfiles development
 guidance lives in the root `AGENTS.md` here.
 
@@ -27,6 +27,7 @@ The rationale and review boundaries for shared behavior updates are recorded in
 |---|---|---|
 | Codex | `~/.codex/AGENTS.md` symlink | Reads `~/.agents/skills` natively |
 | Claude Code | `SessionStart` loads the `AGENTS.md` chain | `~/.claude/skills` symlink |
+| Antigravity CLI | `~/.gemini/AGENTS.md` symlink and native repository discovery | `~/.gemini/config/skills.json` references the shared skills |
 
 Claude Code does not currently discover `AGENTS.md` directly. The SessionStart adapter keeps the
 repo free of `CLAUDE.md` files while presenting Claude with the same global and project guidance.
@@ -61,7 +62,7 @@ Use Agent Skills for portable reusable workflows.
 
 ## Vendored third-party skills
 
-Third-party skills are copied verbatim into `~/.agents/skills/<name>/SKILL.md` so both clients load
+Third-party skills are copied verbatim into `~/.agents/skills/<name>/SKILL.md` so all clients load
 them from the shared tree without a per-client plugin install. Refresh them by re-copying upstream.
 
 | Skill | Upstream |
@@ -77,7 +78,7 @@ other user configuration, then verifies that every tracked hook is enabled and t
 
 ## Token efficiency
 
-- RTK filters shell output. Claude uses its native pre-tool hook, and Codex follows the global
+- RTK filters shell output. Claude and Antigravity use native pre-tool hooks, and Codex follows the global
   `AGENTS.md` rule.
 - Semble is the only configured MCP server. Use it for semantic code discovery, then open the
   returned file and lines directly; use `rg` for exact or exhaustive matches.
@@ -93,7 +94,7 @@ other user configuration, then verifies that every tracked hook is enabled and t
 
 ## MCP policy
 
-Both clients are reconciled by `setup.sh` to exactly one global MCP server: Semble. Mise manages the
+`setup.sh` registers Semble for all three clients. Mise manages the
 CLI through uv; MCP uses a separate cached `uvx --from semble[mcp]==0.5.4 semble` environment for its
 MCP dependencies. Keep their versions pinned together on both machines. When updating Semble,
 change the mise tool entry, native MCP configuration, and checks together.

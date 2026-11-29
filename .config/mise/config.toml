@@ -1,3 +1,6 @@
+[env]
+AGY_CLI_DISABLE_AUTO_UPDATE = "true"
+
 [settings]
 # Keep the shell prompt offline without going offline everywhere. The prompt
 # cost came from mise's precmd `hook-env` trying to auto-install missing tools —
@@ -13,6 +16,7 @@ auto_install = false
 "aqua:docker/buildx" = "latest"
 "aqua:scaleway/scaleway-cli" = "latest"
 actionlint = "1.7.12"
+agy = "1.5.19"
 awscli = "latest"
 bat = "latest"
 bottom = "latest"
@@ -70,6 +74,7 @@ zoxide = "latest"
 "npm:vercel" = "latest"
 "npm:wrangler" = "latest"
 zig = "latest"
+"github:aymericbeaumet/squeeze" = "latest"
 
 [tools."http:f3"]
 version = "10.0"

@@ -47,7 +47,8 @@ leader = "<space>"
 [mode.normal.mappings]
 # app switch chords
 "'a" = ["flash", "app", "open", "--name=Alacritty"]
-"'b" = ["flash", "mode", "terminal", "--name=bonsai"]
+"'b" = ["flash", "app", "open", "--name=com.automattic.beeper.desktop"]
+"'B" = ["flash", "mode", "terminal", "--name=bonsai"]
 "'c" = ["flash", "app", "open", "--name=Claude"]
 "'e" = ["flash", "app", "open", "--name=Element"]
 "'f" = ["flash", "app", "open", "--name=Firefox"]
@@ -78,7 +79,7 @@ padding = 10
 text = "#{flash.calendar}"
 
 [popup.active-app]
-text = "#{flash.focused_app_details}"
+text = "#{flash.plugin.processes.focused_app_details}"
 
 # AI usage from tokscale's own TUI (installed through mise): tokens and cost by
 # day and model, subscription quotas under Usage. It stays resident and refreshes

@@ -10,7 +10,6 @@
   },
   "permissions": {
     "allow": [
-      "Bash",
       "Read",
       "Write",
       "Edit",
@@ -80,10 +79,23 @@
       "effortLevel": "xhigh"
     },
     "claude-opus-5-5": {
-      "effortLevel": "xhigh"
+      "effortLevel": "high"
     },
     "claude-fable-5-2": {
       "effortLevel": "high"
     }
+  },
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Bash(./Scripts/check-guardrails.sh:*)",
+      "Bash(swift test:*)",
+      "Bash(swift format lint:*)",
+      "Bash(./Scripts/test-plugins.sh:*)"
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Bash(gh release:*)"
+    ]
   }
 }

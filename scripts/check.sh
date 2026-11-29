@@ -418,7 +418,7 @@ PY
   printf '%s' "$config" | jq -e '
     (.statusbar.template |
       contains("#[popup=active-app]#[shrink]#{flash.focused_app_name}#[noshrink]#[nopopup]")) and
-    (.popup["active-app"].text | contains("#{flash.focused_app_details}"))
+    (.popup["active-app"].text | contains("#{flash.plugin.processes.focused_app_details}"))
   ' >/dev/null || fail "Flash must shrink the active-app label and retain focused-process details"
   # One resident btop sits behind every system label rather than a homemade
   # popup per metric.

@@ -538,7 +538,7 @@ if $DO_SYMLINKS; then
 
   symlink() {
     local source="$1"
-    local target="$HOME/$1"
+    local target="$HOME/${2:-$1}"
     local want_link="$PWD/$source"
 
     # Skip if symlink already points to the correct target
@@ -575,6 +575,11 @@ if $DO_SYMLINKS; then
   while IFS= read -r dir; do
     symlink "${dir#./}"
   done < <(/usr/bin/find . -mindepth 1 -maxdepth 1 -type d -name '.*' \! -name '.config' \! -name '.git' \! -name '.memories' \! -name '.handouts' \! -name '.pi')
+
+  # Keep account credentials and conversation history in Google's own directory.
+  symlink .agents/AGENTS.md .gemini/AGENTS.md
+  symlink .agents/antigravity/skills.json .gemini/config/skills.json
+  symlink .agents/antigravity/hooks.json .gemini/config/hooks.json
 
   # Symlink .config directories
   if [[ -d .config ]]; then
@@ -638,6 +643,11 @@ else
 fi
 
 banner "SETUP AGENT MCP SERVERS"
+if command -v agy &>/dev/null; then
+  agy mcp add semble -- uvx --from "$SEMBLE_UVX_PACKAGE" semble
+  info "Configured Antigravity MCP server: semble ${SEMBLE_VERSION}"
+fi
+
 if command -v jq &>/dev/null; then
   if command -v codex &>/dev/null; then
     while IFS= read -r mcp_name; do

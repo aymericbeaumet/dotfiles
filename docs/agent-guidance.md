@@ -25,10 +25,15 @@ corrections feed concise, reusable instructions into the applicable `AGENTS.md`,
 decisions, and broader context belong in `./docs`. Existing content is revised as understanding
 changes; transient session state stays in handouts.
 
-The retained clients are Claude Code and Codex. Codex's personal `config.toml` is intentionally
-ignored; Claude's shared settings and both clients' hook adapters are tracked. A prompting update
+The supported clients are Claude Code, Codex, and Antigravity CLI. Codex's personal `config.toml` is
+ignored. Claude's shared settings and the clients' hook adapters are tracked. A prompting update
 does not establish a reason to change models, reasoning levels, permissions, or transport settings.
 Verify native support before translating API guidance into a client setting.
+
+Launch Antigravity with `agy` and sign in with the Google account that holds Ultra. Run `agy models`
+to check the account's available models. Choose Neon or Carbon with `/model` inside a session, or
+pass a listed ID at launch with `agy --model <id>`. Use `/skills`, `/hooks`, and `agy mcp list` to
+inspect the shared configuration. Mise owns the CLI version on macOS and Linux.
 
 Use native client retries and lightweight hooks for shared instructions and worktree policy. Pane
 context comes from the terminal title each client already reports (`docs/terminal-titles.md`).
