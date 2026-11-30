@@ -27,7 +27,8 @@ integrate durable lessons into the appropriate surface and revise stale content.
 - Flash status names, colours, links, and hovers live in `.config/flash/flash.toml`
   (`docs/flash-status.md`). Plugins print values only.
   Hovering `aggr` or the headline opens the newsboat list. The Cld/Cdx
-  metrics come from Flash's aiproviders plugin; their names and links stay here.
+  metrics come from Flash's aiproviders plugin. The Agy source reads Gemini's weekly limit
+  through the signed-in CLI's `/usage` command.
 - Cross-platform user-facing CLIs belong in `.config/mise/config.toml`. Prefer a mise registry
   short name, then `aqua:`, `ubi:`, `npm:`, or `pipx:`.
 - VoiceInk settings are applied from `.config/voiceink/`; do not symlink its native preferences

@@ -239,20 +239,21 @@ check_hn_status
 
 check_flash_status() (
   config=$(yq -p toml -o json '.' .config/flash/flash.toml)
-  # The bar owns the quota names. Flash's aiproviders plugin prints only the
-  # metric and keeps the last reading; tokscale's TUI stays resident behind
-  # the hover.
+  # All three quota labels share the resident tokscale hover.
   printf '%s' "$config" | jq -e '
     . as $config |
     def item($name; $provider; $link):
       ($config.statusbar.template | contains("#[link=\($link)]#[label]\($name)#[default] #{flash.plugin.aiproviders.\($provider)}"));
     item("Cld"; "claude"; "https://claude.ai/new#settings/usage") and
     item("Cdx"; "codex"; "https://chatgpt.com/settings/usage?tab=overview") and
+    ($config.statusbar.template | contains("#[range=user|agy-usage]#[label]Agy#[default] #{flash.source.agy_weekly}#[norange]#[nopopup]")) and
+    $config.statusbar.click["agy-usage"] == ["~/.dotfiles/scripts/open-agy-usage.sh"] and
+    $config.statusbar.sources.agy_weekly.command == ["~/.dotfiles/scripts/agy-quota.sh"] and
     ($config.statusbar.template | contains("#[popup=ai-usage]")) and
     ((($config.statusbar.sources // {}) | has("cld") or has("cdx") or has("grk")) | not) and
     $config.popup["ai-usage"].command == ["tokscale"] and
     $config.popup["ai-usage"].persistent == true
-  ' >/dev/null || fail "Flash AI names must be #[label]s fed by the aiproviders plugin, with tokscale on hover"
+  ' >/dev/null || fail "Flash must show Cld, Cdx, and Agy quota metrics with tokscale on hover"
   if rg -n 'refresh_claude_code_credentials|ai-quota|agent-quota-status\.sh' .config/flash/flash.toml >/dev/null; then
     fail "Cld/Cdx must come from the aiproviders plugin, not a side status script"
   fi

@@ -19,6 +19,13 @@ calendar.
 
 ## Quotas
 
+Agy shows the weekly Gemini quota shared by Neon and Carbon. A reading of `Agy 97%↻6d`
+means 97% remains and the window resets in about six days. Flash reads the signed-in CLI's
+`agy -p /usage --output-format json` every five minutes and keeps the last successful
+reading if the query fails or the weekly window is missing.
+Click Agy to open Google's Models & Usage page. The click reads the CLI's active Google
+account from `~/.gemini/google_accounts.json` and supplies it to Google as `authuser`.
+
 Cld and Cdx are drawn by this repository and fetched by Flash's
 aiproviders plugin.
 

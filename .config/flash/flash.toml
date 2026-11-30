@@ -15,8 +15,15 @@ template = """
 
 #[align=centre]#[popup=active-app]#[shrink]#{flash.focused_app_name}#[noshrink]#[nopopup]
 
-#[align=right]#[popup=ai-usage]#[link=https://claude.ai/new#settings/usage]#[label]Cld#[default] #{flash.plugin.aiproviders.claude}#[nolink] #[link=https://chatgpt.com/settings/usage?tab=overview]#[label]Cdx#[default] #{flash.plugin.aiproviders.codex}#[nolink]#[nopopup] · #[popup=btop]#[label]CPU#[default] #{p-3:flash.plugin.sysinfo.cpu_label} #[label]MEM#[default] #{p-3:flash.plugin.sysinfo.memory_label} #[label]NET#[default] #{p-4:flash.plugin.sysinfo.network_label} #[label]BAT#[default] #{flash.plugin.sysinfo.power_label}#[nopopup] · #[popup=date]%a %b %-d %H:%M#[nopopup]
+#[align=right]#[popup=ai-usage]#[link=https://claude.ai/new#settings/usage]#[label]Cld#[default] #{flash.plugin.aiproviders.claude}#[nolink] #[link=https://chatgpt.com/settings/usage?tab=overview]#[label]Cdx#[default] #{flash.plugin.aiproviders.codex}#[nolink] #[range=user|agy-usage]#[label]Agy#[default] #{flash.source.agy_weekly}#[norange]#[nopopup] · #[popup=btop]#[label]CPU#[default] #{p-3:flash.plugin.sysinfo.cpu_label} #[label]MEM#[default] #{p-3:flash.plugin.sysinfo.memory_label} #[label]NET#[default] #{p-4:flash.plugin.sysinfo.network_label} #[label]BAT#[default] #{flash.plugin.sysinfo.power_label}#[nopopup] · #[popup=date]%a %b %-d %H:%M#[nopopup]
 """
+
+[statusbar.sources.agy_weekly]
+command = ["~/.dotfiles/scripts/agy-quota.sh"]
+interval = 300
+
+[statusbar.click]
+agy-usage = ["~/.dotfiles/scripts/open-agy-usage.sh"]
 
 [mode]
 
@@ -88,11 +95,6 @@ text = "#{flash.plugin.processes.focused_app_details}"
 command = ["tokscale"]
 persistent = true
 size = "140x40"
-
-# Cld and Cdx names, colours, links, and the tokscale hover live in the
-# template. The aiproviders plugin prints only the metric and keeps the last
-# reading. Claude's number comes from the status-line cache; credentials stay
-# untouched.
 
 # One resident system monitor behind every system label.
 [popup.btop]
