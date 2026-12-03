@@ -18,13 +18,25 @@ _dotfiles_cached_source() {
     source "$cache"
     return
   fi
-  [[ -d ${cache:h} ]] || command mkdir -p -- "${cache:h}"
-  { print -r -- "# $*" && "$@" } > "$cache.$$" && command mv -f -- "$cache.$$" "$cache" ||
-    { command rm -f -- "$cache.$$"; return 1 }
+  [[ -d ${cache:h} ]] || command mkdir -p -m 700 -- "${cache:h}"
+  local tmp
+  tmp=$(umask 077 && command mktemp "${cache}.XXXXXX") || return 1
+  if { print -r -- "# $*" && "$@" } > "$tmp"; then
+    command chmod 600 -- "$tmp" && command mv -f -- "$tmp" "$cache" || {
+      command rm -f -- "$tmp"
+      return 1
+    }
+  else
+    command rm -f -- "$tmp"
+    return 1
+  fi
   source "$cache"
 }
 
-# load secret env files
-if [[ -f "$HOME/.zshsecret" ]]; then
-  source "$HOME/.zshsecret"
+# Load optional secret env file only in interactive shells and only when private (0600).
+# Non-interactive shells (scripts, builds, AI agent tool calls) must not inherit exported secrets.
+if [[ -o interactive && -f "$HOME/.zshsecret" && -O "$HOME/.zshsecret" ]]; then
+  case "$(stat -f '%Lp' "$HOME/.zshsecret" 2>/dev/null || stat -c '%a' "$HOME/.zshsecret" 2>/dev/null)" in
+    600 | 400) source "$HOME/.zshsecret" ;;
+  esac
 fi

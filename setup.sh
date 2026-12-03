@@ -95,8 +95,10 @@ for arg in "$@"; do
 done
 
 # Sections that only make sense on macOS auto-disable elsewhere. The Brewfile is
-# intentionally macOS-only and must never run on Linux.
+# intentionally macOS-only and must never run on Linux. Headless Linux hosts
+# also stay read-only against GitHub rather than minting a write SSH key.
 if ! $IS_DARWIN; then
+  DO_SSH=false
   DO_HOMEBREW=false
   DO_BREWFILE=false
   DO_MACOS=false
@@ -285,13 +287,7 @@ if $DO_APT; then
     info "Installing Debian/Ubuntu bootstrap and system packages..."
     sudo apt-get update
     sudo apt-get install -y "${APT_PACKAGES[@]}"
-    info "Upgrading installed apt packages..."
-    sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
-    # apt has no full manifest to prune against (APT_PACKAGES is a bootstrap
-    # subset, not everything the system needs), so only drop orphaned
-    # auto-installed dependencies rather than anything not in the list.
-    info "Pruning orphaned apt packages..."
-    sudo apt-get autoremove --purge -y
+    # Leave OS upgrades and package pruning to host management / unattended-upgrades.
   else
     warning "apt-get not found, skipping Debian/Ubuntu packages"
   fi
@@ -392,6 +388,15 @@ if $DO_MISE; then
     if $IS_DARWIN && command -v brew &>/dev/null; then
       info "Installing mise with Homebrew bootstrap..."
       brew install mise
+    elif $IS_DEBIAN && command -v apt-get &>/dev/null && command -v gpg &>/dev/null; then
+      ensure_sudo
+      info "Installing mise from the signed official APT repository..."
+      sudo install -dm 755 /etc/apt/keyrings
+      curl -fsSL https://mise.jdx.dev/gpg-key.pub | gpg --dearmor | sudo tee /etc/apt/keyrings/mise-archive-keyring.gpg >/dev/null
+      echo "deb [signed-by=/etc/apt/keyrings/mise-archive-keyring.gpg arch=$(dpkg --print-architecture)] https://mise.jdx.dev/deb stable main" |
+        sudo tee /etc/apt/sources.list.d/mise.list >/dev/null
+      sudo apt-get update
+      sudo apt-get install -y mise
     elif command -v curl &>/dev/null; then
       warning "mise not found. About to download and run the official mise installer (https://mise.run)."
       warning "No checksum verification is performed; ensure you trust the source. Press Enter to continue or Ctrl+C to abort."
@@ -417,16 +422,11 @@ if $DO_MISE; then
       mise trust "$mise_source_config" >/dev/null 2>&1 || true
     fi
 
-    mise_github_token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
-    if command -v gh &>/dev/null; then
-      if keyring_token=$(env -u GH_TOKEN -u GITHUB_TOKEN gh auth token 2>/dev/null) &&
-        [[ -n "$keyring_token" ]]; then
-        mise_github_token="$keyring_token"
-      fi
-      unset keyring_token
-    fi
+    # Never forward the keyring's full-scope `gh auth token` to third-party tool
+    # installers; honor only an explicitly provided read-only MISE_GITHUB_TOKEN.
+    mise_github_token="${MISE_GITHUB_TOKEN:-}"
     if [[ -n "$mise_github_token" ]]; then
-      info "Using a scoped GitHub token for mise release downloads"
+      info "Using explicit MISE_GITHUB_TOKEN for mise release downloads"
     fi
 
     mise_with_github_token() {
@@ -581,26 +581,79 @@ if $DO_SYMLINKS; then
     symlink "${file#./}"
   done < <(/usr/bin/find . -mindepth 1 -maxdepth 1 \( -type f -o -type l \) \( -name '.*' -o -name 'Brewfile' \) \! -name '.DS_Store' \! -name '.memories' \! -name '.handouts')
 
-  # Symlink hidden directories
+  # Replace a legacy whole-directory symlink with a private real directory in
+  # $HOME and move any untracked credentials/transcripts/caches out of this
+  # public repository before symlinking individual tracked config files.
+  migrate_private_state_dir() {
+    local rel="$1"
+    local src="$PWD/$rel"
+    local dst="$HOME/$rel"
+    local entry base tracked
+    if [[ -L "$dst" && "$(readlink "$dst")" == "$src" ]]; then
+      rm -f "$dst"
+    fi
+    mkdir -p "$dst"
+    chmod 700 "$dst"
+    if [[ -d "$src" ]]; then
+      while IFS= read -r -d '' entry; do
+        base=$(basename "$entry")
+        tracked=$(git ls-files -- "$rel/$base")
+        if [[ -z "$tracked" ]]; then
+          if [[ ! -e "$dst/$base" && ! -L "$dst/$base" ]]; then
+            mv -- "$entry" "$dst/$base"
+            info "Migrated private local state out of dotfiles: ~/$rel/$base"
+          fi
+        fi
+      done < <(/usr/bin/find "$src" -mindepth 1 -maxdepth 1 -print0)
+    fi
+  }
+
+  # Symlink hidden directories (excluding client dirs that hold live credentials/history)
   info "Linking hidden directories..."
   while IFS= read -r dir; do
     symlink "${dir#./}"
-  done < <(/usr/bin/find . -mindepth 1 -maxdepth 1 -type d -name '.*' \! -name '.config' \! -name '.git' \! -name '.memories' \! -name '.handouts' \! -name '.pi')
+  done < <(/usr/bin/find . -mindepth 1 -maxdepth 1 -type d -name '.*' \! -name '.config' \! -name '.git' \! -name '.github' \! -name '.claude' \! -name '.codex' \! -name '.memories' \! -name '.handouts' \! -name '.pi')
+
+  # Keep agent credentials, local overrides, and conversation transcripts in real
+  # private directories under $HOME rather than inside the public dotfiles repo.
+  migrate_private_state_dir .claude
+  symlink .claude/settings.json .claude/settings.json
+  symlink .claude/keybindings.json .claude/keybindings.json
+  symlink .agents/skills .claude/skills
+
+  migrate_private_state_dir .codex
+  symlink .agents/AGENTS.md .codex/AGENTS.md
+  symlink .codex/hooks.json .codex/hooks.json
+  mkdir -p "$HOME/.codex/skills"
+  chmod 700 "$HOME/.codex/skills"
+  symlink .agents/skills/bonsai .codex/skills/bonsai
 
   # Keep account credentials and conversation history in Google's own directory.
   symlink .agents/AGENTS.md .gemini/AGENTS.md
   symlink .agents/antigravity/skills.json .gemini/config/skills.json
   symlink .agents/antigravity/hooks.json .gemini/config/hooks.json
 
-  # Symlink .config directories
+  # Symlink .config directories (skipping opencode, tokscale, and macOS-only apps on Linux)
   if [[ -d .config ]]; then
     info "Linking .config directories..."
-    while IFS= read -r dir; do
-      symlink "$dir"
-    done < <(/usr/bin/find .config -mindepth 1 -maxdepth 1 -type d \! -name 'opencode')
+    if $IS_DARWIN; then
+      while IFS= read -r dir; do
+        symlink "$dir"
+      done < <(/usr/bin/find .config -mindepth 1 -maxdepth 1 -type d \! -name 'opencode' \! -name 'tokscale')
+    else
+      while IFS= read -r dir; do
+        symlink "$dir"
+      done < <(/usr/bin/find .config -mindepth 1 -maxdepth 1 -type d \! -name 'opencode' \! -name 'tokscale' \! -name 'flash' \! -name 'karabiner' \! -name 'alacritty' \! -name 'ollama')
+    fi
+    migrate_private_state_dir .config/tokscale
+    symlink .config/tokscale/settings.json .config/tokscale/settings.json
   else
     info "No .config directory found, skipping"
   fi
+
+  # Harden local shell history and SSH ControlMaster socket directory permissions.
+  [[ ! -e "$HOME/.zsh_history" ]] || chmod 600 "$HOME/.zsh_history"
+  [[ ! -d "$HOME/.ssh/cm" ]] || chmod 700 "$HOME/.ssh/cm"
 
   # claude-week reads the status-line cache. Leave a real file in ~/.local/bin
   # alone; only create the link when the path is missing or already a symlink.
@@ -619,6 +672,9 @@ fi
 
 if $IS_DARWIN && $DO_OLLAMA; then
   if command -v brew &>/dev/null && command -v ollama &>/dev/null; then
+    info "Pinning Ollama to loopback (127.0.0.1:11434) with empty CORS origins..."
+    launchctl setenv OLLAMA_HOST "127.0.0.1:11434"
+    launchctl setenv OLLAMA_ORIGINS ""
     info "Starting Ollama and installing local models..."
     node scripts/configure-ollama.mjs
   else
@@ -773,6 +829,50 @@ if $DO_MACOS; then
 
   info "Security Settings"
   sudo defaults write /Library/Preferences/com.apple.loginwindow LoginwindowSecurityImmediateLock -bool true
+
+  info "Application Firewall & Stealth Mode"
+  sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
+  sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on
+  sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setallowsigned off
+  sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setallowsignedapp off
+
+  info "Network Non-Discoverability & Sharing Lockdown"
+  # Disable AirPlay Receiver (removes wildcard *:5000 and *:7000 listeners).
+  defaults -currentHost write com.apple.controlcenter AirplayRecieverEnabled -bool false
+  # Disable AirDrop discovery on untrusted networks.
+  defaults write com.apple.sharingd DiscoverableMode -string "Off"
+  # Suppress Bonjour/mDNS multicast host advertisements.
+  sudo defaults write /Library/Preferences/com.apple.mDNSResponder.plist NoMulticastAdvertisements -bool true
+  # Disable guest logins and guest file sharing.
+  sudo defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -bool false
+  sudo defaults write /Library/Preferences/com.apple.AppleFileServer guestAccess -bool false
+  sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.server AllowGuestAccess -bool false
+
+  info "Travel Power & FileVault Sleep Hardening"
+  sudo pmset -a womp 0 powernap 0 tcpkeepalive 0
+  pmset_battery_args=(hibernatemode 25 displaysleep 5)
+  pmset_caps="$(pmset -g cap 2>/dev/null || true)"
+  if printf '%s\n' "$pmset_caps" | grep -q "destroyfvkeyonstandby"; then
+    pmset_battery_args+=(destroyfvkeyonstandby 1)
+  fi
+  if printf '%s\n' "$pmset_caps" | grep -q "standbydelaylow"; then
+    pmset_battery_args+=(standbydelaylow 60 standbydelayhigh 60)
+  fi
+  sudo pmset -b "${pmset_battery_args[@]}"
+
+  info "Security Posture Audit"
+  if ! fdesetup status | grep -q "FileVault is On"; then
+    warning "FileVault is NOT enabled — enable full-disk encryption in System Settings"
+  fi
+  if ! csrutil status | grep -q "enabled"; then
+    warning "System Integrity Protection (SIP) is NOT enabled"
+  fi
+  if ! spctl --status | grep -q "assessments enabled"; then
+    warning "Gatekeeper assessments are NOT enabled"
+  fi
+  if sudo systemsetup -getremotelogin 2>/dev/null | grep -qi "On"; then
+    warning "Remote Login (SSH) is enabled on macOS — disable it unless explicitly required"
+  fi
 
   info "Wallpaper and Screen Saver Configuration"
   if command -v python3 &>/dev/null; then

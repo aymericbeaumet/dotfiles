@@ -122,4 +122,5 @@ lazy-lock.json
 /.handouts/
 
 *.lock
+!/.config/mise/mise.lock
 automatic_backups/

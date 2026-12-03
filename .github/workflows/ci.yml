@@ -28,7 +28,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
@@ -41,12 +41,13 @@ jobs:
           fi
 
       - name: Install portable validators
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4
         with:
           version: 2026.11.9
           mise_toml: |
             [tools]
             actionlint = "1.7.12"
+            gitleaks = "8.30.1"
             jq = "1.8.1"
             neovim = "0.12.3"
             node = "26.0.0"

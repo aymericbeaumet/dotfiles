@@ -10,7 +10,7 @@ microphones = ["Sennheiser Profile", "Shure MV7", "Studio Display Microphone", "
 vocabulary = ["Aymeric", "Beaumet"]
 
 [debug]
-log_level = "trace"
+log_level = "warn"
 
 [statusbar]
 enabled = true

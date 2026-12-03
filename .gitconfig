@@ -78,6 +78,19 @@
 
 [fetch]
 	writeCommitGraph = true
+	fsckObjects = true
+
+[transfer]
+	fsckObjects = true
+
+[receive]
+	fsckObjects = true
+
+[protocol "file"]
+	allow = user
+
+[protocol "ext"]
+	allow = never
 
 [column]
 	ui = auto

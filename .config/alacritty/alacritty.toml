@@ -220,6 +220,11 @@ history = 0
 # set-clipboard off, so it never asks Alacritty to write the clipboard for it.
 save_to_clipboard = true
 
+# Block OSC 52 clipboard writes from untrusted/remote programs even when tmux
+# allows passthrough for terminal notifications/graphics.
+[terminal]
+osc52 = "Disabled"
+
 # Use a login shell so Dock launches inherit Homebrew and mise, then keep the
 # single window attached to the local scratch session.
 [terminal.shell]

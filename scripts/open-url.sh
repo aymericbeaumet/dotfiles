@@ -2,6 +2,12 @@
 # Cross-platform URL/file opener with headless Linux fallbacks.
 set -eu
 
+untrusted=false
+if [ "${1:-}" = "--untrusted" ]; then
+  untrusted=true
+  shift
+fi
+
 target=${1:-}
 [ -n "$target" ] || {
   echo "open-url.sh: missing URL or file path" >&2
@@ -19,6 +25,20 @@ case "$target" in
     exit 2
     ;;
 esac
+
+# Terminal-sourced targets (OSC-8 hyperlinks, tmux-thumbs) may originate from
+# untrusted program output or remote logs; restrict them strictly to http(s) so
+# LaunchServices/xdg-open can never be tricked into invoking smb://, file://,
+# ssh://, or applescript:// handlers.
+if $untrusted; then
+  case "$target" in
+    http://* | https://*) ;;
+    *)
+      echo "open-url.sh: refusing untrusted non-http(s) URI: $target" >&2
+      exit 2
+      ;;
+  esac
+fi
 
 case "$(uname -s 2>/dev/null || printf unknown)" in
   Darwin)

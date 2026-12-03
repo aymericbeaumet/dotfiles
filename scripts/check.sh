@@ -33,6 +33,19 @@ for command_name in actionlint git jq node nvim rg shellcheck shfmt stylua taplo
   require "$command_name"
 done
 
+if command -v gitleaks >/dev/null 2>&1; then
+  section "Secret scan"
+  gitleaks git --redact --no-banner
+  gitleaks_stage=$(mktemp -d)
+  while IFS= read -r -d '' candidate; do
+    [ -f "$candidate" ] && [ ! -L "$candidate" ] || continue
+    mkdir -p "$gitleaks_stage/$(dirname "$candidate")"
+    cp "$candidate" "$gitleaks_stage/$candidate"
+  done < <(git ls-files -z --cached --others --exclude-standard)
+  gitleaks dir --redact --no-banner "$gitleaks_stage"
+  rm -rf "$gitleaks_stage"
+fi
+
 section "Repository hygiene"
 git diff --check
 
@@ -109,6 +122,11 @@ jq -e '
   [.permissions.allow[] | select(startswith("mcp__"))] == ["mcp__semble__*"] and
   (.permissions.deny | index("EnterWorktree")) != null and
   (.permissions.deny | index("ExitWorktree")) != null and
+  (.permissions.deny | index("Read(~/.ssh/**)")) != null and
+  (.permissions.deny | index("Read(~/.zshsecret*)")) != null and
+  (.permissions.deny | index("Read(~/.config/sops/**)")) != null and
+  (.permissions.deny | index("Read(~/.codex/auth.json)")) != null and
+  .sandbox.enabled == true and
   ([.hooks.PreToolUse[]?.hooks[]?.command] |
     any(contains("scripts/worktree-guard.sh"))) and
   ([.hooks.SessionStart[]?.hooks[]?.command] |
@@ -143,8 +161,19 @@ node --check scripts/configure-ollama.mjs
 node --test scripts/configure-ollama.test.mjs
 [ -x scripts/configure-wallpaper.py ] || fail "Wallpaper configurator must be executable"
 python3 -B scripts/configure-wallpaper.test.py
-rg -F 'command codex --dangerously-bypass-hook-trust "$@"' .zshrc >/dev/null ||
-  fail "interactive Codex must bypass hook trust prompts"
+if rg -F -- '--dangerously-bypass-hook-trust' .zshrc >/dev/null; then
+  fail "interactive Codex must not bypass hook trust prompts"
+fi
+
+# Untrusted terminal links (OSC-8, tmux-thumbs) must allow http(s) only.
+for bad_uri in 'smb://evil.example/share' 'file:///etc/passwd' 'ssh://attacker.example' 'applescript://evil' '-a'; do
+  if scripts/open-url.sh --untrusted "$bad_uri" >/dev/null 2>&1; then
+    fail "open-url.sh --untrusted must reject dangerous URI: $bad_uri"
+  fi
+done
+
+rg -Fx 'osc52 = "Disabled"' .config/alacritty/alacritty.toml >/dev/null ||
+  fail "Alacritty must disable OSC 52 clipboard writes from untrusted programs"
 
 check_flash_status() (
   config=$(yq -p toml -o json '.' .config/flash/flash.toml)
@@ -453,13 +482,16 @@ rg -F '"$CLAUDE_MISE_ROOT/lib/node_modules/@anthropic-ai/claude-code/install.cjs
   fail "Claude postinstall repair must support mise's legacy npm layout"
 
 yq -p toml -o json '.' .config/mise/config.toml | jq -e '
+  .settings.minimum_release_age == "3d" and
+  .settings.paranoid == true and
+  (.tools | has("gitleaks")) and
   (.tools | has("aqua:anomalyco/opencode") | not) and
   (.tools | has("npm:@earendil-works/pi-coding-agent") | not) and
   (.tools | has("pipx") | not) and
   .tools."pipx:semble".version == "0.5.4" and
   .tools."pipx:semble".uvx == true and
   (.tools | has("uv"))
-' >/dev/null || fail "Semble must use uv and retired agents must not be provisioned"
+' >/dev/null || fail "mise must enforce release-age quarantine, paranoid verification, gitleaks, and uv-backed Semble"
 for retired_state in .config/opencode/example-state .pi/example-state; do
   git check-ignore -q --no-index "$retired_state" ||
     fail "retired agent state must remain private: $retired_state"

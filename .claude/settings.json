@@ -17,7 +17,28 @@
     ],
     "deny": [
       "EnterWorktree",
-      "ExitWorktree"
+      "ExitWorktree",
+      "Read(~/.ssh/**)",
+      "Edit(~/.ssh/**)",
+      "Write(~/.ssh/**)",
+      "Read(~/.zshsecret*)",
+      "Edit(~/.zshsecret*)",
+      "Write(~/.zshsecret*)",
+      "Read(~/.config/sops/**)",
+      "Edit(~/.config/sops/**)",
+      "Write(~/.config/sops/**)",
+      "Read(~/.codex/auth.json)",
+      "Edit(~/.codex/auth.json)",
+      "Write(~/.codex/auth.json)",
+      "Read(~/.aws/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.config/gh/**)",
+      "Edit(~/.claude/settings*.json)",
+      "Write(~/.claude/settings*.json)",
+      "Edit(~/.zshrc)",
+      "Edit(~/.zshenv)",
+      "Edit(~/.zprofile)",
+      "Write(~/.local/bin/**)"
     ],
     "defaultMode": "auto"
   },
@@ -67,6 +88,9 @@
   "skipAutoPermissionPrompt": true,
   "theme": "auto",
   "agentPushNotifEnabled": true,
+  "sandbox": {
+    "enabled": true
+  },
   "statusLine": {
     "type": "command",
     "command": "~/.dotfiles/scripts/claude-statusline.sh"
@@ -88,10 +112,8 @@
   "autoMode": {
     "allow": [
       "$defaults",
-      "Bash(./Scripts/check-guardrails.sh:*)",
       "Bash(swift test:*)",
-      "Bash(swift format lint:*)",
-      "Bash(./Scripts/test-plugins.sh:*)"
+      "Bash(swift format lint:*)"
     ],
     "soft_deny": [
       "$defaults",

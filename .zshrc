@@ -168,11 +168,6 @@ g() {
     fi
 }
 
-# Codex hooks are version-controlled here; run them without per-hash trust prompts.
-codex() {
-    command codex --dangerously-bypass-hook-trust "$@"
-}
-
 # Keep worktrees out of the zoxide database: `bonsai cd` already jumps between
 # them, and they are created and deleted constantly, so they would otherwise
 # crowd the frecency ranking with paths that no longer exist. The glob needs
@@ -270,6 +265,7 @@ setopt BAD_PATTERN GLOB GLOBDOTS
 export HISTFILE="$HOME/.zsh_history"
 export HISTSIZE=50000
 export SAVEHIST=50000
+export HISTORY_IGNORE='(*TOKEN=*|*SECRET=*|*PASSWORD=*|*API_KEY=*|NB_PRESHARED_KEY=*|sops *|pass *)'
 setopt EXTENDED_HISTORY HIST_EXPIRE_DUPS_FIRST HIST_FCNTL_LOCK
 setopt HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE HIST_NO_FUNCTIONS HIST_NO_STORE
 setopt HIST_REDUCE_BLANKS HIST_SAVE_BY_COPY HIST_SAVE_NO_DUPS
