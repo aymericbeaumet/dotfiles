@@ -22,7 +22,7 @@ _dotfiles_cached_source() {
   local tmp
   tmp=$(umask 077 && command mktemp "${cache}.XXXXXX") || return 1
   if { print -r -- "# $*" && "$@" } > "$tmp"; then
-    command chmod 600 -- "$tmp" && command mv -f -- "$tmp" "$cache" || {
+    command chmod 600 "$tmp" && command mv -f -- "$tmp" "$cache" || {
       command rm -f -- "$tmp"
       return 1
     }
