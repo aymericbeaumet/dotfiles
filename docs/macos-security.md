@@ -1,23 +1,31 @@
 # macOS & workstation security
 
-This document covers the host, network, and AI-agent hardening enforced by `setup.sh` and the tracked configs in this repository.
+This document covers the host, network, and AI-agent hardening enforced automatically by `setup.sh` and the tracked configs in this repository, along with every tradeoff and reversible override.
 
-## Hostile-network posture (macOS)
+## Why both Native Firewall + LuLu?
 
-Running `setup.sh` on macOS configures:
+- **macOS Application Firewall (`socketfilterfw`) = INBOUND ONLY.** It silently drops unsolicited incoming probes and blocks all incoming connections to user-space apps (`--setblockall on`), but has **zero outbound filtering**.
+- **LuLu (`cask 'lulu'`) = OUTBOUND ONLY.** It has **zero inbound filtering**, but monitors and gates unexpected outbound connections from newly introduced binaries, compromised `npm`/`pip` install scripts, or rogue AI-agent tool calls.
+- Together they form a complete bidirectional firewall with **zero overlap**. With LuLu's defaults (`allowApple`, `allowInstalled`, `allowLocalHost`, `allowDNS`, prompt mode), existing apps pass silently and only brand-new binaries prompt. If you prefer not to manage outbound prompts, remove it with `brew uninstall --cask lulu` and remove `cask 'lulu'` from `Brewfile`.
 
-- **Application Firewall & Stealth Mode (`socketfilterfw`):** Global firewall enabled, stealth mode enabled (drops unsolicited ICMP/TCP/UDP probes silently), and automatic allowlisting of built-in and downloaded signed software disabled (firewall events flow to macOS Unified Logging under `subsystem == "com.apple.alf"`).
-- **Outbound firewall (`LuLu`):** Installed via `Brewfile` (`cask 'lulu'`). Approve its System Extension once in **System Settings → Privacy & Security**, then launch LuLu to monitor and gate unexpected outbound connections from local tools, browsers, and daemons.
-- **Non-discoverability on untrusted networks:**
-  - AirPlay Receiver disabled (`AirplayRecieverEnabled = false`), eliminating wildcard `*:5000` and `*:7000` listeners (if Control Center still binds `5000`/`7000` before a logout, toggle **System Settings → General → AirDrop & Handoff → AirPlay Receiver** off once).
-  - AirDrop discovery set to `Off` (`com.apple.sharingd DiscoverableMode = "Off"`). Switch transiently to Contacts Only from Control Center if needed.
-  - Bonjour/mDNS multicast advertisements disabled (`NoMulticastAdvertisements = true`).
-  - Guest login and guest AFP/SMB file sharing disabled.
-- **Travel physical/sleep protection (`pmset`):**
-  - Wake-on-LAN (`womp 0`), Power Nap (`powernap 0`), and sleep TCP keepalive (`tcpkeepalive 0`) disabled across power sources.
-  - Battery mode sets `hibernatemode 25` and `displaysleep 5` (plus Intel-only `destroyfvkeyonstandby 1` and `standbydelay{low,high} 60` when reported by `pmset -g cap`) so FileVault keys are purged from RAM when the laptop sleeps away from a charger.
-- **Local daemon isolation:** Ollama is pinned to `127.0.0.1:11434` with empty `OLLAMA_ORIGINS`. In Spotify, disable *Show Local Files* / local network discovery if you want to close its local sync port (`*:57621`).
-- **Encrypted DNS off-VPN:** Install a signed Cloudflare Security DNS-over-HTTPS `.mobileconfig` profile (or enable encrypted DNS in your VPN client) so queries remain encrypted during captive-portal and pre-VPN transitions.
+## Hardened Defaults, Tradeoffs & Reversible Overrides
+
+Every setting below is applied automatically by `setup.sh` on macOS (zero manual clicks except approving LuLu's System Extension once in **System Settings → Privacy & Security** and clicking **LuLu → Enable**).
+
+| Control | What `setup.sh` enforces | Daily-use tradeoff | Reversible 1-line override (when needed) |
+|---|---|---|---|
+| **Inbound firewall (block all)** | `socketfilterfw --setglobalstate on --setstealthmode on --setblockall on --setallowsigned off --setallowsignedapp off` + purges every legacy per-app allow rule (`python3`, `ruby`, `smbd`, `sshd`, `cupsd`, `Spotify`, `ControlCenter`, `sharingd`, `rapportd`, `remoted`) | Blocks **all** unsolicited incoming network connections (LAN/Wi-Fi/WAN): inbound AirDrop, AirPlay Receiver, Continuity/Handoff/Sidecar over Wi-Fi, LAN preview of local dev servers (`0.0.0.0:3000`), SMB/SSH into the Mac. **Zero impact** on outbound browsing, WireGuard/NetBird VPN, SSH/Mosh to servers, Colima/Docker, or `127.0.0.1` localhost dev servers. | Temporarily relax: `sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setblockall off` |
+| **Outbound firewall (`LuLu`)** | Installed via `Brewfile` (`cask 'lulu'`); `setup.sh` warns if installed but paused | Prompts once when a brand-new binary tries to make an outbound connection. | Pause via menu bar (**LuLu → Disable**) or remove (`brew uninstall --cask lulu`). |
+| **AirPlay Receiver** | `defaults -currentHost write com.apple.controlcenter AirplayRecieverEnabled -bool false` (reloads `ControlCenter` if `5000`/`7000` still listening) | Cannot mirror an iPhone/iPad screen onto the Mac over Wi-Fi. | System Settings → General → AirDrop & Handoff → **AirPlay Receiver** |
+| **AirDrop** | `defaults write com.apple.sharingd DiscoverableMode -string "Off"` | Mac is invisible to nearby AirDrop senders by default. | Toggle transiently to *Contacts Only* in Control Center. |
+| **Handoff & Continuity ads** | `ActivityAdvertisingAllowed = false`, `ActivityReceivingAllowed = false` on `com.apple.coreservices.useractivityd` | Disables Handoff / Universal Clipboard broadcasts over BLE/Wi-Fi. | `defaults -currentHost write com.apple.coreservices.useractivityd ActivityAdvertisingAllowed -bool true` (and `ActivityReceivingAllowed`) |
+| **Bonjour / mDNS** | `NoMulticastAdvertisements = true` on `/Library/Preferences/com.apple.mDNSResponder.plist` | Mac stops broadcasting its hostname/services to local Wi-Fi peers (`.local` discovery of this Mac disabled; outbound DNS/mDNS lookups still work). | `sudo defaults write /Library/Preferences/com.apple.mDNSResponder.plist NoMulticastAdvertisements -bool false` |
+| **Sharing & Remote Events** | Guest login, AFP guest, SMB guest, CUPS printer sharing (`cupsctl --no-share-printers`), and Remote Apple Events disabled | No guest access, shared printers, or remote AppleScript events. | `cupsctl --share-printers` (only if explicitly sharing a local printer) |
+| **Travel battery sleep (`pmset`)** | `womp 0`, `powernap 0`, `tcpkeepalive 0`; battery `hibernatemode 25` + `displaysleep 5` (plus Intel-only `destroyfvkeyonstandby 1` & `standbydelay{low,high} 60` when supported) | On battery, deep sleep writes RAM to disk and clears volatile memory (adds ~2–4s wake delay on battery; AC power keeps instant `hibernatemode 3`). Prevents background network wakeups in a backpack. | Instant battery wake: `sudo pmset -b hibernatemode 3` |
+| **Ollama loopback** | `OLLAMA_HOST=127.0.0.1:11434`, `OLLAMA_ORIGINS=""` | Local LLM daemon unreachable from LAN/Wi-Fi peers and cross-origin browser scripts. | `launchctl setenv OLLAMA_HOST 0.0.0.0:11434` (trusted LAN only) |
+| **Captive Portal Assistant** | Intentionally **kept enabled** | Required to log into hotel, train, and airport Wi-Fi portals before activating VPN. | Connect to captive portal first, then immediately enable VPN. |
+| **Encrypted DNS off-VPN** | Optional manual `.mobileconfig` profile | Without an encrypted DNS profile, pre-VPN captive-portal lookups use the local Wi-Fi DHCP resolver. | Install a signed Cloudflare Security DoH `.mobileconfig` profile in System Settings → VPN & Device Management. |
+| **Spotify local discovery** | Blocked inbound by `--setblockall on` | Spotify may still open local socket `*:57621` until Local Files discovery is disabled inside Spotify Settings. | Optional: Spotify Settings → disable *Show Local Files* / local devices. |
 
 ## Agent & supply-chain containment
 

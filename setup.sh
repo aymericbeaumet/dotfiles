@@ -830,23 +830,42 @@ if $DO_MACOS; then
   info "Security Settings"
   sudo defaults write /Library/Preferences/com.apple.loginwindow LoginwindowSecurityImmediateLock -bool true
 
-  info "Application Firewall & Stealth Mode"
+  info "Application Firewall & Stealth Mode (Default-Deny Inbound)"
   sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
   sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on
+  sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setblockall on
   sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setallowsigned off
   sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setallowsignedapp off
+  # Purge all legacy per-app inbound allow/block rules (python3, ruby, smbd, sshd, Spotify, etc.)
+  # so even temporarily toggling --setblockall off never re-exposes stale allowlist entries.
+  while IFS= read -r fw_app; do
+    [[ -n "$fw_app" ]] || continue
+    sudo /usr/libexec/ApplicationFirewall/socketfilterfw --remove "$fw_app" >/dev/null 2>&1 || true
+  done < <(/usr/libexec/ApplicationFirewall/socketfilterfw --listapps 2>/dev/null |
+    awk -F' : ' '/^[0-9]+ : /{sub(/[[:space:]]+$/, "", $2); print $2}')
 
   info "Network Non-Discoverability & Sharing Lockdown"
   # Disable AirPlay Receiver (removes wildcard *:5000 and *:7000 listeners).
   defaults -currentHost write com.apple.controlcenter AirplayRecieverEnabled -bool false
-  # Disable AirDrop discovery on untrusted networks.
+  if lsof -nP -iTCP:5000,7000 -sTCP:LISTEN 2>/dev/null | grep -q ControlCe; then
+    killall ControlCenter >/dev/null 2>&1 || true
+  fi
+  # Disable AirDrop discovery and Handoff/Continuity broadcasts on untrusted networks.
   defaults write com.apple.sharingd DiscoverableMode -string "Off"
+  defaults -currentHost write com.apple.coreservices.useractivityd ActivityAdvertisingAllowed -bool false
+  defaults -currentHost write com.apple.coreservices.useractivityd ActivityReceivingAllowed -bool false
   # Suppress Bonjour/mDNS multicast host advertisements.
   sudo defaults write /Library/Preferences/com.apple.mDNSResponder.plist NoMulticastAdvertisements -bool true
-  # Disable guest logins and guest file sharing.
+  # Disable guest logins, guest file sharing, printer sharing, and Remote Apple Events.
   sudo defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -bool false
   sudo defaults write /Library/Preferences/com.apple.AppleFileServer guestAccess -bool false
   sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.server AllowGuestAccess -bool false
+  if command -v cupsctl &>/dev/null; then
+    cupsctl --no-share-printers >/dev/null 2>&1 || true
+  fi
+  sudo systemsetup -setremoteappleevents off >/dev/null 2>&1 || true
+  # Prevent Safari from auto-opening downloaded archives/files (best-effort under TCC).
+  defaults write com.apple.Safari AutoOpenSafeDownloads -bool false 2>/dev/null || true
 
   info "Travel Power & FileVault Sleep Hardening"
   sudo pmset -a womp 0 powernap 0 tcpkeepalive 0
@@ -872,6 +891,10 @@ if $DO_MACOS; then
   fi
   if sudo systemsetup -getremotelogin 2>/dev/null | grep -qi "On"; then
     warning "Remote Login (SSH) is enabled on macOS — disable it unless explicitly required"
+  fi
+  if [[ -f /Library/Objective-See/LuLu/preferences.plist ]] &&
+    /usr/libexec/PlistBuddy -c "Print :disabled" /Library/Objective-See/LuLu/preferences.plist 2>/dev/null | grep -qi "true"; then
+    warning "LuLu outbound firewall is installed but paused — click LuLu in the menu bar -> Enable"
   fi
 
   info "Wallpaper and Screen Saver Configuration"
