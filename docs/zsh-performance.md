@@ -45,9 +45,9 @@ M4 costs about 1 ms, and each tool binary adds its own startup on top.
 - **mise refreshes on directory change or after mise commands.** Its stock
   precmd hook ran `mise hook-env` before every prompt (12 ms). `_dotfiles_mise_init`
   removes that hook and refreshes at the next prompt only after a command line
-  mentioning `mise` or `tool-versions`, which covers `mise use`, `mise install`,
-  and editing a config in the editor. After a config changes by other means
-  (for example `git pull`), `cd .` applies it. The cached hook comes from the
+  mentioning `mise`, `tool-versions`, or `setup.sh`, which covers `mise use`,
+  `mise install`, editing a config in the editor, and dotfiles upgrades. After
+  a config changes by other means (for example `git pull`), `cd .` applies it. The cached hook comes from the
   first `mise` outside a shims directory: a project that pins mise
   (`aqua:jdx/mise`) adds a `mise` shim, and a hook generated through it calls
   flags that the installed mise rejects everywhere else.

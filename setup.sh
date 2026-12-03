@@ -46,7 +46,6 @@ DO_HOMEBREW=true
 DO_BREWFILE=true
 DO_SYMLINKS=true
 DO_OLLAMA=true
-DO_VOICEINK=true
 DO_NEOVIM=true
 DO_ZSH=true
 DO_MACOS=true
@@ -63,7 +62,6 @@ Options:
   --no-brewfile   Skip macOS software installation (Brewfile)
   --no-symlinks   Skip symlinking dotfiles
   --no-ollama     Skip Ollama service startup and model installation
-  --no-voiceink   Skip VoiceInk model installation and configuration
   --no-neovim     Skip Neovim plugin sync
   --no-zsh        Skip ZSH plugin installation
   --no-macos      Skip macOS defaults configuration
@@ -80,7 +78,6 @@ for arg in "$@"; do
     --no-brewfile) DO_BREWFILE=false ;;
     --no-symlinks) DO_SYMLINKS=false ;;
     --no-ollama) DO_OLLAMA=false ;;
-    --no-voiceink) DO_VOICEINK=false ;;
     --no-neovim) DO_NEOVIM=false ;;
     --no-zsh) DO_ZSH=false ;;
     --no-macos) DO_MACOS=false ;;
@@ -108,6 +105,17 @@ fi
 if $IS_DARWIN || ! $IS_DEBIAN; then
   DO_APT=false
 fi
+
+if [[ -d "$HOME/.local/share/mise/shims" && ":$PATH:" != *":$HOME/.local/share/mise/shims:"* ]]; then
+  export PATH="$HOME/.local/share/mise/shims:$PATH"
+fi
+
+ensure_sudo() {
+  if ! sudo -n true 2>/dev/null; then
+    warning "Some steps require administrator privileges (sudo). You may be prompted for your password."
+  fi
+  sudo -v
+}
 
 current_login_shell() {
   local user="$1"
@@ -249,8 +257,7 @@ banner "SETUP APT"
 if $DO_APT; then
 
   if command -v apt-get &>/dev/null; then
-    warning "Some steps require administrator privileges (sudo). You may be prompted for your password."
-    sudo -v
+    ensure_sudo
 
     APT_PACKAGES=(
       bash
@@ -306,7 +313,7 @@ if $DO_HOMEBREW; then
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
     eval "$(/opt/homebrew/bin/brew shellenv)"
   else
-    info "Homebrew is already installed at $(which brew)"
+    info "Homebrew is already installed at $(command -v brew)"
     info "Homebrew version: $(brew --version | head -n1)"
   fi
 
@@ -566,9 +573,13 @@ if $DO_SYMLINKS; then
 
   # Symlink dotfiles and Brewfile
   info "Linking dotfiles and Brewfile..."
+  if [[ -L "$HOME/.DS_Store" && "$(readlink "$HOME/.DS_Store")" == "$PWD/.DS_Store" ]]; then
+    rm -f "$HOME/.DS_Store"
+    info "Removed stale .DS_Store symlink from $HOME"
+  fi
   while IFS= read -r file; do
     symlink "${file#./}"
-  done < <(/usr/bin/find . -mindepth 1 -maxdepth 1 \( -type f -o -type l \) \( -name '.*' -o -name 'Brewfile' \) \! -name '.memories' \! -name '.handouts')
+  done < <(/usr/bin/find . -mindepth 1 -maxdepth 1 \( -type f -o -type l \) \( -name '.*' -o -name 'Brewfile' \) \! -name '.DS_Store' \! -name '.memories' \! -name '.handouts')
 
   # Symlink hidden directories
   info "Linking hidden directories..."
@@ -612,17 +623,6 @@ if $IS_DARWIN && $DO_OLLAMA; then
     node scripts/configure-ollama.mjs
   else
     warning "Ollama is not installed; install the Brewfile before configuring local models"
-  fi
-fi
-
-if $IS_DARWIN && $DO_VOICEINK && [[ -d /Applications/VoiceInk.app ]]; then
-  info "Installing VoiceInk local dictation models..."
-  node scripts/install-voiceink-models.mjs
-  if [[ -r "$HOME/.config/voiceink/settings.json" ]]; then
-    info "Configuring VoiceInk local dictation..."
-    node scripts/configure-voiceink.mjs
-  else
-    warning "VoiceInk settings are not linked; rerun setup without --no-symlinks to configure dictation"
   fi
 fi
 
@@ -732,6 +732,7 @@ if $DO_NEOVIM; then
       "+Lazy! sync" \
       "+lua vim.wait(5000); vim.wait(600000, function() local ok,r=pcall(require,'mason-registry'); if not ok then return true end; for _,p in ipairs(r.get_all_packages()) do if p:is_installing() then return false end end; return true end, 500)" \
       +qa || true
+    echo
   else
     warning "Neovim not found, skipping plugin installation"
   fi
@@ -765,14 +766,34 @@ if $DO_MACOS; then
   # at launch or through `flash startup run`. Removing one leaves its last value.
   # Sudo-only settings and sandboxed app containers stay here.
 
-  warning "Some steps require administrator privileges (sudo). You may be prompted for your password."
-  sudo -v
+  ensure_sudo
 
   info "TextEdit Configuration"
   defaults write com.apple.TextEdit RichText -int 0
 
   info "Security Settings"
   sudo defaults write /Library/Preferences/com.apple.loginwindow LoginwindowSecurityImmediateLock -bool true
+
+  info "Wallpaper and Screen Saver Configuration"
+  if command -v python3 &>/dev/null; then
+    wallpaper_rc=0
+    wallpaper_out=$(python3 -B scripts/configure-wallpaper.py 2>&1) || wallpaper_rc=$?
+    case "$wallpaper_rc" in
+      0)
+        if [[ -n "$wallpaper_out" ]]; then
+          info "$wallpaper_out"
+        fi
+        ;;
+      2)
+        warning "${wallpaper_out:-Hobbiton video not found in Google Drive; skipping wallpaper setup}"
+        ;;
+      *)
+        warning "${wallpaper_out:-Wallpaper setup failed; continuing}"
+        ;;
+    esac
+  else
+    warning "python3 not found; skipping wallpaper setup"
+  fi
 
 else
   skip "System Configuration"

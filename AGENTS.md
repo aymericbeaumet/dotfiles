@@ -31,9 +31,7 @@ integrate durable lessons into the appropriate surface and revise stale content.
   through the signed-in CLI's `/usage` command.
 - Cross-platform user-facing CLIs belong in `.config/mise/config.toml`. Prefer a mise registry
   short name, then `aqua:`, `ubi:`, `npm:`, or `pipx:`.
-- VoiceInk settings are applied from `.config/voiceink/`; do not symlink its native preferences
-  or databases, which contain licensing state and history. Read `docs/voice-dictation.md`.
-- Ollama and VoiceInk are macOS-only. Ollama's daemon belongs in `Brewfile`, not mise;
+- Ollama is macOS-only. Homebrew manages its daemon through `Brewfile`.
   `.config/ollama/models.txt` declares its models (`docs/ollama.md`).
 - Use Colima for local containers on macOS and native Docker Engine on Linux. Colima's macOS VM
   integration is an explicit Homebrew exception; keep the Docker CLI in mise. On Apple Silicon,
@@ -55,6 +53,21 @@ integrate durable lessons into the appropriate surface and revise stale content.
 - For shell startup or prompt changes, read `docs/zsh-performance.md`: precmd hooks write to
   `/dev/tty`, tool integrations load through `_dotfiles_cached_source`, and nothing new may
   spawn a process before every prompt. Run `scripts/zsh-latency.sh` afterwards.
+
+## Privacy and publication
+
+- Treat this repository and its Git history as public. Keep credentials, including encrypted
+  secret stores, and personal or machine-local data outside Git. This includes shell and terminal
+  history, chat and agent transcripts, logs, caches, app databases, saved sessions, account and
+  environment inventories, personal contact details, private hostnames, and absolute personal
+  paths or symlink targets. Use synthetic fixtures, portable paths, and GitHub's noreply address
+  for the owner's Git author and committer metadata.
+- Before staging, review tracked and untracked candidates. Before committing, review the staged
+  filenames, contents, and symlink targets. Before pushing, review each outgoing commit and its
+  metadata, including files added and removed within the outgoing history.
+- If sensitive data appears in outgoing history, stop publishing and report its location without
+  quoting the value. Treat previously published credentials as exposed and verify revocation or
+  rotation separately from history cleanup.
 
 ## Supported machines
 

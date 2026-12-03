@@ -4,6 +4,11 @@ layout = "colemak"
 [flashlight]
 ignored_apps = ["com.flash.native-fixture", "com.flash.native-oracle", "com.flash.vimium-oracle"]
 
+[dictation]
+enabled = true
+microphones = ["Sennheiser Profile", "Shure MV7", "Studio Display Microphone", "MacBook Pro Microphone"]
+vocabulary = ["Aymeric", "Beaumet"]
+
 [debug]
 log_level = "trace"
 
@@ -38,6 +43,8 @@ agy-usage = ["~/.dotfiles/scripts/open-agy-usage.sh"]
 # enter flashlight
 "cmd+<space>" = ["flash", "mode", "command", "--input=:flashlight "]
 "cmd+ctrl+<space>" = ["flash", "mode", "flashlight", "--query=@emojis", "--restore-mode"]
+# native local dictation
+"alt+<space>" = ["flash", "dictate", "toggle"]
 # window management
 "alt+h" = ["flash", "window", "move", "--position=lefthalf"]
 "alt+j" = ["flash", "window", "move", "--position=bottomhalf"]
@@ -57,13 +64,11 @@ leader = "<space>"
 "'b" = ["flash", "app", "open", "--name=com.automattic.beeper.desktop"]
 "'B" = ["flash", "mode", "terminal", "--name=bonsai"]
 "'c" = ["flash", "app", "open", "--name=Claude"]
-"'e" = ["flash", "app", "open", "--name=Element"]
 "'f" = ["flash", "app", "open", "--name=Firefox"]
 "'h" = ["flash", "app", "open", "--name=ChatGPT"]
 "'i" = ["flash", "app", "open", "--name=Messages"]
 "'l" = ["flash", "app", "open", "--name=Linear"]
 "'n" = ["flash", "app", "open", "--name=Notes"]
-"'p" = ["flash", "app", "open", "--name=Postico 2"]
 "'r" = ["flash", "app", "open", "--name=Reminders"]
 "'s" = ["flash", "app", "open", "--name=Slack"]
 "'w" = ["flash", "app", "open", "--name=WhatsApp"]

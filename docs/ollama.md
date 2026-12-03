@@ -28,20 +28,3 @@ rtk proxy brew services info ollama
 rtk proxy ollama list
 rtk proxy ollama run ministral-3:8b
 ```
-
-## VoiceInk and Parakeet
-
-VoiceInk's Ollama provider is configured for `ministral-3:8b` at the local URL.
-The local dictation Mode uses it for text enhancement after Parakeet Ultra's
-speech recognition. Alt/Option + Space toggles recording.
-
-Ollama 0.40.16 has audio-input support for certain model architectures, but no
-supported Parakeet Ultra/Core ML backend. It cannot serve the Parakeet model used
-by VoiceInk. Parakeet is already installed independently of VoiceInk's downloader:
-`scripts/install-voiceink-models.mjs` manages its pinned files and verifies their
-checksums. VoiceInk only loads those shared model files. See
-[voice dictation](voice-dictation.md) for that configuration.
-
-References: [Ollama audio API](https://docs.ollama.com/api/openai-compatibility),
-[model backends](https://github.com/ollama/ollama/blob/v0.40.16/mlxrunner/model/architectures/architectures.go),
-and [VoiceInk local models](https://tryvoiceink.com/docs/local-models).

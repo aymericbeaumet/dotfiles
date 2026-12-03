@@ -139,103 +139,12 @@ jq -e '
 [ -x scripts/worktree-guard.sh ] || fail "worktree guard must be executable"
 [ -x scripts/configure-codex-hooks.mjs ] || fail "Codex hook configurator must be executable"
 node --check scripts/configure-codex-hooks.mjs
-node --check scripts/configure-voiceink.mjs
-node --test scripts/configure-voiceink.test.mjs
-node --check scripts/install-voiceink-models.mjs
-node --test scripts/install-voiceink-models.test.mjs
 node --check scripts/configure-ollama.mjs
 node --test scripts/configure-ollama.test.mjs
+[ -x scripts/configure-wallpaper.py ] || fail "Wallpaper configurator must be executable"
+python3 -B scripts/configure-wallpaper.test.py
 rg -F 'command codex --dangerously-bypass-hook-trust "$@"' .zshrc >/dev/null ||
   fail "interactive Codex must bypass hook trust prompts"
-
-check_hn_status() (
-  test_root=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-hn-check.XXXXXX") || exit 1
-  trap 'rm -rf "$test_root"' EXIT INT TERM
-  mkdir -p "$test_root/items"
-
-  reader_preview=$(printf '%s\n' \
-    'Title: Publisher title' \
-    'URL Source: https://example.com/story' \
-    '' \
-    'Markdown Content:' \
-    'Actual first paragraph from the article.' |
-    python3 scripts/hn-article-preview.py --max-chars 80)
-  [ "$reader_preview" = 'Actual first paragraph from the article.' ] ||
-    fail "HN reader fallback must omit transport metadata: $reader_preview"
-
-  printf '%s\n' \
-    '{"id":101,"by":"alice","score":42,"descendants":7,"title":"News #[fg=red] trick","url":"https://example.com/story"}' \
-    >"$test_root/items/101.json"
-  printf '%s\n' \
-    '<html><body><nav>Skip navigation</nav><article>First paragraph from the article. Second paragraph remains readable.<script>ignore me</script></article></body></html>' \
-    >"$test_root/article.html"
-
-  TMPDIR="$test_root" HN_REFRESH=1 HN_TEST_TOP_IDS=101 \
-    HN_TEST_ITEMS_DIR="$test_root/items" \
-    HN_TEST_ARTICLE_HTML_FILE="$test_root/article.html" \
-    HN_STORIES_COUNT=1 HN_PREVIEW_MAX_CHARS=50 \
-    scripts/hn-top-stories.sh
-  output=$(command cat "$test_root/flash-hn-top-stories/rendered-v5.txt")
-  [ "$(printf '%s\n' "$output" | awk 'END { print NR }')" -eq 1 ] ||
-    fail "HN carousel entries must remain one physical line each"
-  printf '%s' "$output" | rg -F '#[popup=inline:' >/dev/null ||
-    fail "HN carousel row must carry its popup body atomically"
-  printf '%s' "$output" | rg -F '#[link=https://news.ycombinator.com/item?id=101]' >/dev/null ||
-    fail "HN carousel must preserve the discussion link"
-  printf '%s' "$output" | rg -F '#[link=https://example.com/story]' >/dev/null ||
-    fail "HN carousel must preserve the article link"
-  printf '%s' "$output" | rg -F '#[nopopup]' >/dev/null ||
-    fail "HN carousel popup span must be balanced"
-  encoded=$(printf '%s' "$output" | sed -n 's/^#\[popup=inline:\([^]]*\)\].*/\1/p')
-  decoded=$(printf '%s' "$encoded" |
-    python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read()), end="")')
-  printf '%s' "$decoded" | rg -F 'First paragraph from the article.' >/dev/null ||
-    fail "HN popup must contain extracted article text: $decoded"
-  if printf '%s' "$decoded" | rg -q '^By .* points'; then
-    fail "HN popup must never substitute story metadata for article content: $decoded"
-  fi
-  printf '%s' "$decoded" | rg -F 'News ##[fg=red] trick' >/dev/null ||
-    fail "HN popup must escape marker-looking article data: $decoded"
-  [ "${#decoded}" -lt 180 ] || fail "HN popup preview must honor its configured character cap"
-
-  TMPDIR="$test_root" HN_REFRESH=1 HN_TEST_TOP_IDS=101 \
-    HN_TEST_ITEMS_DIR="$test_root/items" \
-    HN_TEST_ARTICLE_HTML_FILE="$test_root/missing.html" \
-    HN_STORIES_COUNT=1 HN_PREVIEW_MAX_CHARS=50 \
-    scripts/hn-top-stories.sh
-  output=$(command cat "$test_root/flash-hn-top-stories/rendered-v5.txt")
-  encoded=$(printf '%s' "$output" | sed -n 's/^#\[popup=inline:\([^]]*\)\].*/\1/p')
-  decoded=$(printf '%s' "$encoded" |
-    python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read()), end="")')
-  printf '%s' "$decoded" | rg -F 'First paragraph from the article.' >/dev/null ||
-    fail "HN popup must retain a stale per-story preview after a fetch failure: $decoded"
-
-  printf '%s\n' \
-    '{"id":102,"by":"bob","score":3,"descendants":2,"title":"Ask HN: test","text":"<p>Self-post body is available without fetching an article.</p>"}' \
-    >"$test_root/items/102.json"
-  TMPDIR="$test_root" HN_REFRESH=1 HN_TEST_TOP_IDS=102 \
-    HN_TEST_ITEMS_DIR="$test_root/items" HN_STORIES_COUNT=1 \
-    scripts/hn-top-stories.sh
-  output=$(command cat "$test_root/flash-hn-top-stories/rendered-v5.txt")
-  encoded=$(printf '%s' "$output" | sed -n 's/^#\[popup=inline:\([^]]*\)\].*/\1/p')
-  decoded=$(printf '%s' "$encoded" |
-    python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read()), end="")')
-  printf '%s' "$decoded" | rg -F 'Self-post body is available' >/dev/null ||
-    fail "HN self-post popup must use the item body: $decoded"
-
-  cache_root="$test_root/cache-only/flash-hn-top-stories"
-  mkdir -p "$cache_root" "$test_root/fake-bin"
-  printf '%s\n' 'cached carousel row' >"$cache_root/rendered-v5.txt"
-  printf '%s\n' '#!/bin/sh' 'touch "${HN_NETWORK_MARKER:?}"' 'exit 1' \
-    >"$test_root/fake-bin/curl"
-  chmod +x "$test_root/fake-bin/curl"
-  output=$(PATH="$test_root/fake-bin:$PATH" TMPDIR="$test_root/cache-only" \
-    HN_NETWORK_MARKER="$test_root/network-called" HN_RENDER_TTL_SECONDS=3600 \
-    scripts/hn-top-stories.sh)
-  [ "$output" = 'cached carousel row' ] || fail "HN must serve its rendered cache unchanged"
-  [ ! -e "$test_root/network-called" ] || fail "fresh HN cache must never perform network work"
-)
-check_hn_status
 
 check_flash_status() (
   config=$(yq -p toml -o json '.' .config/flash/flash.toml)
@@ -469,19 +378,6 @@ PY
       ($config.popup[$name].text | type == "string") or
       ($config.popup[$name].command | type == "array"))
   ' >/dev/null || fail "Flash popup markers must be balanced and point to defined content or terminals"
-  while IFS=$'\t' read -r flag config_path; do
-    [ -n "$config_path" ] && [ -e ".config/flash/$config_path" ] ||
-      fail "Flash terminal configuration does not exist: $config_path"
-    if [ "$flag" = '-C' ]; then
-      [ -s ".config/flash/$config_path/conf" ] && [ -s ".config/flash/$config_path/keys" ] ||
-        fail "Flash calendar configuration must include settings and key bindings"
-    fi
-  done < <(printf '%s' "$config" | jq -r '
-    .popup[] | objects | select((.command // [])[0] | . == "btm" or . == "calcurse") |
-    .command as $args | range(0; $args | length) as $i |
-    select(["--config_location", "-D", "-C"] | index($args[$i])) |
-    [$args[$i], $args[$i + 1]] | @tsv
-  ')
 )
 check_flash_status
 
@@ -541,8 +437,6 @@ check_claude_usage() (
   [ "$missing" = '7d —' ] || fail "a missing Claude sample must be an em dash: $missing"
 )
 check_claude_usage
-rg -F '#[popup=inline:' scripts/hn-top-stories.sh >/dev/null ||
-  fail "HN carousel rows must carry their own popup details"
 awk '
   $0 == "[mode.all.mappings]" { in_all = 1; next }
   in_all && /^\[/ { exit }
@@ -551,12 +445,8 @@ awk '
 ' .config/flash/flash.toml ||
   fail "Flash all-mode mappings must map alt+z to a centered golden-area layout"
 
-rg -Fx 'bottom = "latest"' .config/mise/config.toml >/dev/null ||
-  fail "Bottom must be installed through mise"
 rg -Fx 'yq = "4.53.3"' .config/mise/config.toml >/dev/null ||
   fail "yq must be installed through mise"
-rg -Fx 'alias htop=btm' .zshrc >/dev/null ||
-  fail "htop must invoke the mise-managed Bottom CLI"
 rg -F '"$CLAUDE_MISE_ROOT/node_modules/@anthropic-ai/claude-code/install.cjs"' setup.sh >/dev/null ||
   fail "Claude postinstall repair must support mise's aube npm layout"
 rg -F '"$CLAUDE_MISE_ROOT/lib/node_modules/@anthropic-ai/claude-code/install.cjs"' setup.sh >/dev/null ||

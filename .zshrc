@@ -36,14 +36,13 @@ _dotfiles_carapace_init() {
   compdef _dotfiles_git_completion git
   compdef _git gitk
   compdef g=git
-  compdef _files lnav
 }
 
 # mise's own precmd hook runs `mise hook-env` before every prompt, the largest
 # share of the prompt delay. Keep its chpwd hook, and refresh at the prompt only
-# after a command line that names mise or a tool-versions file, which covers
-# `mise use`, `mise install`, and editing a mise config. After anything else
-# changes a config, `cd .` applies it.
+# after a command line that names mise, tool-versions, or setup.sh, which covers
+# `mise use`, `mise install`, editing a mise config, and dotfiles upgrades.
+# After anything else changes a config, `cd .` applies it.
 # A project that pins mise itself puts a `mise` shim ahead of the installed
 # binary, and the hook generated through it belongs to that project's version.
 # Generate from the first mise outside a shims directory instead.
@@ -58,7 +57,7 @@ _dotfiles_mise_init() {
   add-zsh-hook precmd _dotfiles_mise_precmd
 }
 _dotfiles_mise_preexec() {
-  [[ $1 == *(mise|tool-versions)* ]] && _dotfiles_mise_refresh=1
+  [[ $1 == *(mise|tool-versions|setup.sh)* ]] && _dotfiles_mise_refresh=1
   return 0
 }
 _dotfiles_mise_precmd() {
@@ -196,10 +195,6 @@ killport() {
   kill -9 $(lsof -t -i:$1)
 }
 
-# wcat <file> / wbat <file>: watchexec the file and cat/bat, re-rendering on change.
-wcat() { command watchexec --clear --restart --no-vcs-ignore -w "$1" -- cat -- "$1"; }
-wbat() { command watchexec --clear --restart --no-vcs-ignore -w "$1" -- bat --paging=never -- "$1"; }
-
 # man: `man` opens fzf to search all man pages, `man <page>` opens that page
 # cache man -k output async on shell startup (refreshes if older than 1 day)
 _MAN_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/man-k-cache"
@@ -239,13 +234,11 @@ export BAT_PAGER="less -R --mouse --wheel-lines=10"
 alias ap=ansible-playbook
 alias b=bonsai
 alias tf=terraform
-alias htop=btm
 # Frees Ctrl+Y from the tty's delayed-suspend handling; see the script.
 alias newsboat=~/.dotfiles/scripts/newsboat.sh
 alias v=$EDITOR
 alias vi=$EDITOR
 alias vim=$EDITOR
-alias watchexec='watchexec --restart --clear --'
 
 # aliases: eza (ls replacement)
 alias ls='eza --group --group-directories-first --sort=Name'

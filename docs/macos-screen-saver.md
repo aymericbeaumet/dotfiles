@@ -1,30 +1,48 @@
 # Custom video screen saver
 
-macOS uses Aerial 4, installed by the `aerial` cask in `Brewfile`. Enable its
-native launch-at-login setting; do not add a second LaunchAgent or Flash startup
-command. Aerial runs as both the desktop wallpaper and screen saver. Its
-wallpaper mode is **Live wallpaper**, at normal speed (1×), with pausing when
-windows cover the desktop disabled.
+macOS uses its built-in Aerial wallpaper engine (`WallpaperAerialsExtension`,
+provider `com.apple.wallpaper.choice.aerials`) without any third-party app by
+replacing the cached video for Apple's **Tahoe Day** aerial
+(`4C108785-A7BA-422E-9C79-B0129F1D5550`).
 
-The native wallpaper extension also provides the video on the lock screen.
-Selecting only the screen saver while keeping a static desktop does not give
-the lock screen an animated background. Use Aerial's **Set as wallpaper** and
-**Set as screensaver** actions so both apply across displays and Spaces. The
-cold-boot login screen still uses the system wallpaper.
+The video animates on the lock screen and screen saver, then slows to a still
+frame on the unlocked desktop. Native macOS aerials do not loop continuously
+behind desktop windows. `WallpaperAgent` exports a still frame for the
+cold-boot login screen automatically.
 
-The Hobbiton video lives in `/Users/Shared/Aerial/My Videos/`, outside Downloads
-so cleanup cannot remove the active media. This folder contains only that video.
-The original is archived in Google Drive's **My Drive**; keep Aerial's playback
-copy local so cloud sync and offline availability cannot interrupt playback.
-The selected source is **My Videos**, with Apple's video sources disabled. A
-single-entry playlist repeats the video. Media and Aerial's machine-local JSON
-settings stay outside this repository.
+The pre-encoded Hobbiton aerial video lives in Google Drive at
+`~/Library/CloudStorage/GoogleDrive-*/My Drive/90 Archive/92 Software, Devices & Backups/Wallpapers/Hobbiton-Afternoon-in-the-Shire-120s-3456x2234-aerial.mov`,
+next to the original `.mp4` archive. It is encoded in Apple's native Aerial
+format (HEVC Main 10, `hvc1`, 60 fps with a 15 fps base temporal layer for
+macOS 26's lock-to-desktop `TSA`/`tscl` ramp-down), so setup does not convert
+media on the fly. The playback `.mov` lives locally under
+`~/Library/Application Support/com.apple.wallpaper/aerials/videos/` so offline
+availability never interrupts playback. Media, `state.json`, and previous
+`Index.plist` backups under `~/Library/Application Support/Hobbiton Screen Saver/`
+stay outside this repository.
 
-Aerial's Video Library manages the selection. When changing its JSON settings
-directly, quit Aerial first. `screensaver.json` holds the selection;
-`playlists.json` can retain an older filter even after restarting. Back up and
-remove that playlist file to rebuild it from the new selection. Original wallpaper
-settings are backed up under `~/Library/Application Support/Hobbiton Screen Saver/`.
+## Automated setup and restoring after updates
 
-[Aerial documentation](https://aerialscreensaver.github.io/faq/) describes custom
-video imports and screen-saver-only use.
+`setup.sh` runs `scripts/configure-wallpaper.py` during macOS setup (skipped
+on Linux and with `--no-macos`). If the Google Drive `.mov` is not present, it
+prints a warning and leaves existing wallpaper settings untouched.
+
+When present, it copies the `.mov` into the cached **Tahoe Day** slot, tags it
+with Tahoe Day's `SourceURL` extended attribute from `entries.json` so macOS
+treats it as already downloaded, links `AllSpacesAndDisplays` and
+`SystemDefault` in
+`~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` to
+`com.apple.wallpaper.choice.aerials`, records source and target metadata in
+`state.json`, clears cached desktop `.bmp` snapshots, and restarts both
+`WallpaperAerialsExtension` and `WallpaperAgent`.
+
+Reruns are no-ops unless the cached `.mov` was overwritten (for example by a
+macOS update), the Drive video changed, `format_version` bumped, or
+`Index.plist` drifted.
+
+**System Settings → Wallpaper** continues to show Apple's Tahoe Day preview
+thumbnail. To re-apply standalone after a macOS update:
+
+```sh
+python3 -B scripts/configure-wallpaper.py
+```
