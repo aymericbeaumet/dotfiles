@@ -867,17 +867,12 @@ if $DO_MACOS; then
   # Prevent Safari from auto-opening downloaded archives/files (best-effort under TCC).
   defaults write com.apple.Safari AutoOpenSafeDownloads -bool false 2>/dev/null || true
 
-  info "Travel Power & FileVault Sleep Hardening"
-  sudo pmset -a womp 0 powernap 0 tcpkeepalive 0
-  pmset_battery_args=(hibernatemode 25 displaysleep 5)
-  pmset_caps="$(pmset -g cap 2>/dev/null || true)"
-  if printf '%s\n' "$pmset_caps" | grep -q "destroyfvkeyonstandby"; then
-    pmset_battery_args+=(destroyfvkeyonstandby 1)
-  fi
-  if printf '%s\n' "$pmset_caps" | grep -q "standbydelaylow"; then
-    pmset_battery_args+=(standbydelaylow 60 standbydelayhigh 60)
-  fi
-  sudo pmset -b "${pmset_battery_args[@]}"
+  info "Travel Power & Sleep Hardening"
+  # Keep hibernatemode 3 on battery as well as AC: hibernatemode 25 powers off
+  # RAM and USB-C/Thunderbolt controllers on Apple Silicon, preventing closed-lid
+  # wake when reconnecting an external monitor/dock.
+  sudo pmset -a womp 0 powernap 0 tcpkeepalive 0 hibernatemode 3
+  sudo pmset -b displaysleep 5
 
   info "Security Posture Audit"
   if ! fdesetup status | grep -q "FileVault is On"; then
