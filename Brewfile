@@ -36,7 +36,6 @@ cask 'karabiner-elements'
 cask 'linear'
 cask 'lulu'                    # Open-source outbound macOS firewall (Objective-See)
 cask 'netbirdio/tap/netbird-ui'
-cask 'protonvpn'
 cask 'slack'
 cask 'spotify'
 cask 'whatsapp'
