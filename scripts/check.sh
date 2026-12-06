@@ -181,21 +181,21 @@ check_flash_status() (
   printf '%s' "$config" | jq -e '
     . as $config |
     def item($name; $provider; $link):
-      ($config.statusbar.template | contains("#[link=\($link)]#[label]\($name)#[default] #{flash.plugin.aiproviders.\($provider)}"));
+      ($config.statusbar.template | contains("#[link=\($link)]#[label]\($name)#[default] #{flash.\($provider).quota}"));
     item("Cld"; "claude"; "https://claude.ai/new#settings/usage") and
     item("Cdx"; "codex"; "https://chatgpt.com/settings/usage?tab=overview") and
-    ($config.statusbar.template | contains("#[range=user|agy-usage]#[label]Agy#[default] #{flash.source.agy_weekly}#[norange]#[nopopup]")) and
+    ($config.statusbar.template | contains("#[range=user|agy-usage]#[label]Agy#[default] #{flash.antigravity.quota}#[norange]#[nopopup]")) and
     $config.statusbar.click["agy-usage"] == ["~/.dotfiles/scripts/open-agy-usage.sh"] and
-    $config.statusbar.sources.agy_weekly.command == ["~/.dotfiles/scripts/agy-quota.sh"] and
     ($config.statusbar.template | contains("#[popup=ai-usage]")) and
-    ((($config.statusbar.sources // {}) | has("cld") or has("cdx") or has("grk")) | not) and
+    ((($config.statusbar.sources // {}) | has("cld") or has("cdx") or has("grk") or has("agy_weekly")) | not) and
     $config.popup["ai-usage"].command == ["tokscale"] and
     $config.popup["ai-usage"].persistent == true
-  ' >/dev/null || fail "Flash must show Cld, Cdx, and Agy quota metrics with tokscale on hover"
-  if rg -n 'refresh_claude_code_credentials|ai-quota|agent-quota-status\.sh' .config/flash/flash.toml >/dev/null; then
-    fail "Cld/Cdx must come from the aiproviders plugin, not a side status script"
+  ' >/dev/null || fail "Flash must show Cld, Cdx, and Agy plugin quota metrics with tokscale on hover"
+  if rg -n 'refresh_claude_code_credentials|ai-quota|agent-quota-status\.sh|agy-quota\.sh' .config/flash/flash.toml >/dev/null; then
+    fail "Cld/Cdx/Agy must come from their Flash plugins, not a side status script"
   fi
-  [ ! -e scripts/ai-quota ] || fail "scripts/ai-quota is retired; the aiproviders plugin owns the quotas"
+  [ ! -e scripts/ai-quota ] || fail "scripts/ai-quota is retired; the claude/codex plugins own the quotas"
+  [ ! -e scripts/agy-quota.sh ] || fail "scripts/agy-quota.sh is retired; the antigravity plugin owns the quota"
   rg -x '"npm:tokscale" = "[0-9]+\.[0-9]+\.[0-9]+"' .config/mise/config.toml >/dev/null ||
     fail "tokscale must be installed through mise at a pinned version"
   jq -e '.usage.disabledProviders | index("copilot")' .config/tokscale/settings.json >/dev/null ||
@@ -211,10 +211,10 @@ check_flash_status() (
     (.plugins.feed | has("label") | not) and
     .plugins.feed.url == "https://aggr.aymericbeaumet.com/rss.xml" and
     (.statusbar.template |
-      contains("#[popup=feed]#[link=https://aggr.aymericbeaumet.com]#[label]aggr#[default]#[nolink] #{flash.plugin.feed.label}#[nopopup]")) and
+      contains("#[popup=feed]#[link=https://aggr.aymericbeaumet.com]#[label]aggr#[default]#[nolink] #{flash.feed.label}#[nopopup]")) and
     (.statusbar.template | contains("feed-article") | not) and
     (.statusbar.template |
-      contains("#[popup=btop]#[label]CPU#[default] #{p-3:flash.plugin.sysinfo.cpu_label} #[label]MEM#[default] #{p-3:flash.plugin.sysinfo.memory_label} #[label]NET#[default] #{p-4:flash.plugin.sysinfo.network_label} #[label]BAT#[default] #{flash.plugin.sysinfo.power_label}#[nopopup]")) and
+      contains("#[popup=btop]#[label]CPU#[default] #{p-3:flash.sysinfo.cpu_label} #[label]MEM#[default] #{p-3:flash.sysinfo.memory_label} #[label]NET#[default] #{p-4:flash.sysinfo.network_label} #[label]BAT#[default] #{flash.sysinfo.power_label}#[nopopup]")) and
     (.popup.feed.command | index("../newsboat/urls")) != null and
     (.popup.feed.command | index("../newsboat/config")) != null and
     (.popup.feed.command | any(test("scripts/newsboat\\.sh"))) and
@@ -357,7 +357,7 @@ PY
   printf '%s' "$config" | jq -e '
     (.statusbar.template |
       contains("#[popup=active-app]#[shrink]#{flash.focused_app_name}#[noshrink]#[nopopup]")) and
-    (.popup["active-app"].text | contains("#{flash.plugin.processes.focused_app_details}"))
+    (.popup["active-app"].text | contains("#{flash.processes.focused_app_details}"))
   ' >/dev/null || fail "Flash must shrink the active-app label and retain focused-process details"
   # One resident btop sits behind every system label rather than a homemade
   # popup per metric.
@@ -365,13 +365,13 @@ PY
     . as $config |
     ($config.statusbar.template |
       capture("#\\[popup=btop\\](?<labels>[^\n]*?)#\\[nopopup\\]").labels) as $labels |
-    ($labels | contains("#{p-3:flash.plugin.sysinfo.cpu_label}")) and
-    ($labels | contains("#{p-3:flash.plugin.sysinfo.memory_label}")) and
+    ($labels | contains("#{p-3:flash.sysinfo.cpu_label}")) and
+    ($labels | contains("#{p-3:flash.sysinfo.memory_label}")) and
     ($labels | contains("disks_") | not) and
-    ($labels | contains("flash.plugin.disks") | not) and
+    ($labels | contains("flash.plugin.") | not) and
     ($labels | contains("DSK") | not) and
-    ($labels | contains("#{p-4:flash.plugin.sysinfo.network_label}")) and
-    ($labels | contains("#{flash.plugin.sysinfo.power_label}")) and
+    ($labels | contains("#{p-4:flash.sysinfo.network_label}")) and
+    ($labels | contains("#{flash.sysinfo.power_label}")) and
     $config.popup.btop.command == ["btop"] and
     $config.popup.btop.persistent == true and
     ($config.statusbar.template | contains("#[popup=date]")) and

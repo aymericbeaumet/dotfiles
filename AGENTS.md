@@ -26,9 +26,9 @@ integrate durable lessons into the appropriate surface and revise stale content.
   settings manual; `setup.sh` retains sudo-only system domains and sandboxed app containers.
 - Flash status names, colours, links, and hovers live in `.config/flash/flash.toml`
   (`docs/flash-status.md`). Plugins print values only.
-  Hovering `aggr` or the headline opens the newsboat list. The Cld/Cdx
-  metrics come from Flash's aiproviders plugin. The Agy source reads Gemini's weekly limit
-  through the signed-in CLI's `/usage` command.
+  Hovering `aggr` or the headline opens the newsboat list. The Cld, Cdx, and Agy
+  metrics come from Flash's `claude`, `codex`, and `antigravity` plugins
+  (`#{flash.<provider>.quota}`).
 - Cross-platform user-facing CLIs belong in `.config/mise/config.toml`. Prefer a mise registry
   short name, then `aqua:`, `ubi:`, `npm:`, or `pipx:`.
 - Ollama is macOS-only. Homebrew manages its daemon through `Brewfile`.

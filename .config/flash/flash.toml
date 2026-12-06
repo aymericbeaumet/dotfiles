@@ -16,16 +16,12 @@ log_level = "warn"
 enabled = true
 monitor = "primary"
 template = """
-#[align=left]#[pill]#{flash.mode}#[nopill] · #[popup=feed]#[link=https://aggr.aymericbeaumet.com]#[label]aggr#[default]#[nolink] #{flash.plugin.feed.label}#[nopopup]
+#[align=left]#[pill]#{flash.mode}#[nopill] · #[popup=feed]#[link=https://aggr.aymericbeaumet.com]#[label]aggr#[default]#[nolink] #{flash.feed.label}#[nopopup]
 
 #[align=centre]#[popup=active-app]#[shrink]#{flash.focused_app_name}#[noshrink]#[nopopup]
 
-#[align=right]#[popup=ai-usage]#[link=https://claude.ai/new#settings/usage]#[label]Cld#[default] #{flash.plugin.aiproviders.claude}#[nolink] #[link=https://chatgpt.com/settings/usage?tab=overview]#[label]Cdx#[default] #{flash.plugin.aiproviders.codex}#[nolink] #[range=user|agy-usage]#[label]Agy#[default] #{flash.source.agy_weekly}#[norange]#[nopopup] · #[popup=btop]#[label]CPU#[default] #{p-3:flash.plugin.sysinfo.cpu_label} #[label]MEM#[default] #{p-3:flash.plugin.sysinfo.memory_label} #[label]NET#[default] #{p-4:flash.plugin.sysinfo.network_label} #[label]BAT#[default] #{flash.plugin.sysinfo.power_label}#[nopopup] · #[popup=date]%a %b %-d %H:%M#[nopopup]
+#[align=right]#[popup=ai-usage]#[link=https://claude.ai/new#settings/usage]#[label]Cld#[default] #{flash.claude.quota}#[nolink] #[link=https://chatgpt.com/settings/usage?tab=overview]#[label]Cdx#[default] #{flash.codex.quota}#[nolink] #[range=user|agy-usage]#[label]Agy#[default] #{flash.antigravity.quota}#[norange]#[nopopup] · #[popup=btop]#[label]CPU#[default] #{p-3:flash.sysinfo.cpu_label} #[label]MEM#[default] #{p-3:flash.sysinfo.memory_label} #[label]NET#[default] #{p-4:flash.sysinfo.network_label} #[label]BAT#[default] #{flash.sysinfo.power_label}#[nopopup] · #[popup=date]%a %b %-d %H:%M#[nopopup]
 """
-
-[statusbar.sources.agy_weekly]
-command = ["~/.dotfiles/scripts/agy-quota.sh"]
-interval = 300
 
 [statusbar.click]
 agy-usage = ["~/.dotfiles/scripts/open-agy-usage.sh"]
@@ -91,7 +87,7 @@ padding = 10
 text = "#{flash.calendar}"
 
 [popup.active-app]
-text = "#{flash.plugin.processes.focused_app_details}"
+text = "#{flash.processes.focused_app_details}"
 
 # AI usage from tokscale's own TUI (installed through mise): tokens and cost by
 # day and model, subscription quotas under Usage. It stays resident and refreshes
@@ -147,7 +143,7 @@ run = [
   ["bonsai", "clean", "--all", "--force"],
 ]
 timeout = 1800
-value = "#{flash.plugin.sysinfo.disks_percent}"
+value = "#{flash.sysinfo.disks_percent}"
 warning = 90
 
 # Commands run at Flash launch, or with `flash startup run`.
